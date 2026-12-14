@@ -20,12 +20,20 @@ RTN <- function(n_obs, lower_bound, upper_bound, loc_param = 0, scale_param = 1)
   a <- (lower_bound - loc_param) / scale_param
   # Standardized upper limit.
   b <- (upper_bound - loc_param) / scale_param
-  # CDF difference (truncation constant).
-  h_val <- stats::pnorm(b) - stats::pnorm(a)
-  # Uniform draws for inverse CDF transform.
-  u <- stats::runif(n = n_obs)
-  # Inverse CDF transform to truncated normal.
-  z <- stats::qnorm(stats::pnorm(a) + h_val * u) * scale_param + loc_param
+  if (!is.finite(scale_param) || scale_param <= 0 || is.na(a) || is.na(b) || a >= b)
+    stop("Supply a positive scale and ordered truncation bounds.")
+  # Interpolate log probabilities in the smaller tail. Reflection avoids
+  # rounding both CDF values to one in the far right tail.
+  reflect <- a > 0
+  lo <- if (reflect) -b else a
+  hi <- if (reflect) -a else b
+  top <- stats::pnorm(hi, log.p = TRUE)
+  relative <- stats::pnorm(lo, log.p = TRUE) - top
+  u <- stats::runif(n_obs)
+  if (reflect) u <- 1 - u
+  log_p <- top + log1p((1 - u) * expm1(relative))
+  q <- stats::qnorm(log_p, log.p = TRUE)
+  z <- loc_param + scale_param * (if (reflect) -q else q)
   # Return draws.
   return(z)
 }
