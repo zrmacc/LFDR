@@ -98,19 +98,9 @@ RNM <- function(
   } else {
     # Multinomial component labels.
     z_mat <- stats::rmultinom(n = n_obs, size = 1, prob = pi)
-    aux <- function(x) {
-      which(x == 1)
-    }
-    z <- apply(z_mat, 2, aux)
-    # Draw y[i] from component z[i] so observation order is preserved.
-    y <- numeric(n_obs)
-    for (i in seq_len(n_obs)) {
-      y[i] <- stats::rnorm(
-        n = 1,
-        mean = loc_params[z[i]],
-        sd = sqrt(scale_vars[z[i]])
-      )
-    }
+    # Each column contains exactly one indicator. Preserve draw order.
+    z <- 1L + (which(z_mat == 1L) - 1L) %% n_comp
+    y <- stats::rnorm(n_obs, loc_params[z], sqrt(scale_vars[z]))
   }
 
   # Return matrix with component and observation columns.
